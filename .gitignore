@@ -1,0 +1,30 @@
+# CMake build output
+build/
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+Makefile
+*.make
+
+# Compiled artifacts
+*.o
+*.obj
+*.a
+*.lib
+*.so
+*.dll
+*.dylib
+*.exe
+
+# IDE and editor files
+.vs/
+.idea/
+*.suo
+*.user
+*.swp
+*.swo
+
+# Operating system files
+.DS_Store
+Thumbs.db
