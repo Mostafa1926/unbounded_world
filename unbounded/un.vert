@@ -1,31 +1,34 @@
 #version 330 core
-
-// Input
 layout(location = 0) in vec3 vertexPosition;
 layout(location = 1) in vec3 vertexNormal;
-layout(location = 2) in vec2 vertexUV;
+layout(location = 2) in vec3 vertexColor;
 layout(location = 3) in vec4 vertexJoints;
 layout(location = 4) in vec4 vertexWeights;
 
-// Output data, to be interpolated for each fragment
+uniform mat4 MVP;
+uniform mat4 MODEL;
+uniform mat4 jointMatrices[16];
+uniform int skinned;
+
 out vec3 worldPosition;
 out vec3 worldNormal;
-out vec2 uv;
+out vec3 baseColor;
 
-uniform mat4 MVP;
-uniform mat4 jointMatrices[25];
 void main() {
-
-    mat4 skinningMatrix = vertexWeights.x * jointMatrices[int(vertexJoints.x)] +
-                         vertexWeights.y * jointMatrices[int(vertexJoints.y)] +
-                         vertexWeights.z * jointMatrices[int(vertexJoints.z)] +
-                         vertexWeights.w * jointMatrices[int(vertexJoints.w)];
-    // Transform vertex
-
-    gl_Position = MVP * skinningMatrix * vec4(vertexPosition, 1.0);
-
-    // World-space geometry 
-    worldPosition = vec3(skinningMatrix * vec4(vertexPosition, 1.0));
-    worldNormal = normalize(vec3(skinningMatrix * vec4(vertexNormal, 0.0)));
-    uv = vertexUV;
+	vec4 pos = vec4(vertexPosition, 1.0);
+	vec3 nrm = vertexNormal;
+	if (skinned == 1) {
+		// Linear blend skinning
+		mat4 skin =
+			vertexWeights.x * jointMatrices[int(vertexJoints.x + 0.5)] +
+			vertexWeights.y * jointMatrices[int(vertexJoints.y + 0.5)] +
+			vertexWeights.z * jointMatrices[int(vertexJoints.z + 0.5)] +
+			vertexWeights.w * jointMatrices[int(vertexJoints.w + 0.5)];
+		pos = skin * pos;
+		nrm = mat3(skin) * vertexNormal;
+	}
+	worldPosition = vec3(MODEL * pos);
+	worldNormal = normalize(mat3(MODEL) * nrm);
+	baseColor = vertexColor;
+	gl_Position = MVP * pos;
 }
