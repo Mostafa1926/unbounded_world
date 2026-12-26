@@ -9,9 +9,9 @@ layout(location = 5) in vec4 vertexWeights;
 
 uniform mat4 VP;
 uniform mat4 MODEL;
-uniform mat4 jointMatrices[16];
-uniform int skinned;       // 1 = Finn and the dog (skeleton), 0 = everything else
-uniform int shadowPass;    // 1 = flatten the object onto the ground along the sun's rays
+uniform mat4 jointMatrices[128];
+uniform int skinned;       // 1 = skeletal mesh (.glb), 0 = rigid mesh
+uniform int shadowPass;    // 1 = project onto ground plane along sunDir
 uniform vec3 sunDir;       // direction towards the sun
 
 out vec3 worldPosition;
@@ -24,21 +24,29 @@ void main() {
 	vec3 nrm = vertexNormal;
 
 	if (skinned == 1) {
-		// Linear blend skinning: every vertex follows up to 4 joints, weighted
+		int j0 = clamp(int(vertexJoints.x + 0.5), 0, 127);
+		int j1 = clamp(int(vertexJoints.y + 0.5), 0, 127);
+		int j2 = clamp(int(vertexJoints.z + 0.5), 0, 127);
+		int j3 = clamp(int(vertexJoints.w + 0.5), 0, 127);
+
 		mat4 skin =
-			vertexWeights.x * jointMatrices[int(vertexJoints.x + 0.5)] +
-			vertexWeights.y * jointMatrices[int(vertexJoints.y + 0.5)] +
-			vertexWeights.z * jointMatrices[int(vertexJoints.z + 0.5)] +
-			vertexWeights.w * jointMatrices[int(vertexJoints.w + 0.5)];
+			vertexWeights.x * jointMatrices[j0] +
+			vertexWeights.y * jointMatrices[j1] +
+			vertexWeights.z * jointMatrices[j2] +
+			vertexWeights.w * jointMatrices[j3];
+
 		pos = skin * pos;
-		// the dog's stretched spine scales unevenly, so use the inverse transpose for normals
-		nrm = transpose(inverse(mat3(skin))) * vertexNormal;
+		mat3 skin3 = mat3(skin);
+		if (abs(determinant(skin3)) > 1e-6) {
+			nrm = transpose(inverse(skin3)) * vertexNormal;
+		} else {
+			nrm = skin3 * vertexNormal;
+		}
 	}
 
 	vec4 world = MODEL * pos;
 
 	if (shadowPass == 1) {
-		// Slide every point along the sun's ray until it hits the ground (a tiny bit above it)
 		const float planeY = 0.25;
 		float t = max(world.y - planeY, 0.0) / max(sunDir.y, 0.05);
 		world.xyz -= sunDir * t;
@@ -46,7 +54,9 @@ void main() {
 	}
 
 	worldPosition = world.xyz;
-	worldNormal = normalize(mat3(MODEL) * nrm);
+	mat3 m3 = mat3(MODEL);
+	vec3 wn = abs(determinant(m3)) > 1e-6 ? (transpose(inverse(m3)) * nrm) : (m3 * nrm);
+	worldNormal = length(wn) > 1e-6 ? normalize(wn) : vec3(0.0, 1.0, 0.0);
 	baseColor = vertexColor;
 	uv = vertexUV;
 	gl_Position = VP * world;
